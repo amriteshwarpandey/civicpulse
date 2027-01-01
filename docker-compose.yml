@@ -1,0 +1,87 @@
+# The whole system on one machine: docker compose up --build -d
+# Load the demo data once:          docker compose exec api python -m app.seed
+# The secrets below are for local use. With ENVIRONMENT=production the app refuses to start on them.
+
+x-env: &env
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  DATABASE_URL: postgresql+psycopg://civic:${DB_PASSWORD:-civic}@db:5432/civic
+  REDIS_URL: redis://redis:6379/0
+  TASK_MODE: celery
+  SECRET_KEY: ${SECRET_KEY:-dev-only-secret-change-me-0123456789abcdef}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-["http://localhost:3000"]}
+  MODEL_PATH: /data/models/clip-vision.onnx
+
+x-backend: &backend
+  image: civicpulse-backend
+  environment: *env
+  restart: unless-stopped
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+
+services:
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:3000:3000"]
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["files:/data"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/readyz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build: ./backend
+    image: civicpulse-backend
+    environment: *env
+    command: alembic upgrade head
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: sh -c "python -m app.vision.download || echo No image model; exec celery -A app.core.tasks worker --loglevel info --concurrency 2"
+    # The first start downloads the image model (89 MB). Without it, people choose the category.
+    volumes: ["files:/data"]
+
+  scheduler:
+    <<: *backend
+    command: celery -A app.core.tasks beat --loglevel info --schedule /tmp/celerybeat
+
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: civic
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-civic}
+      POSTGRES_DB: civic
+    volumes: ["db:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    healthcheck:
+      # over TCP, because the first start runs a temporary server that only listens on a socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U civic"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --appendonly yes
+    volumes: ["redis:/data"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db:
+  redis:
+  files:
