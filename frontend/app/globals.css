@@ -1,0 +1,59 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+/* Road signs: a green gantry, yellow warnings, orange for work under way, on concrete grey. */
+@theme {
+  --color-gantry: #00573a;
+  --color-gantry-deep: #004029;
+  --color-warning: #ffc72c;
+  --color-works: #f58220;
+  --color-asphalt: #24282b;
+  --color-soft: #545c61;
+  --color-kerb: #c9cdcf;
+  --color-concrete: #eceeee;
+  --color-alarm: #a8201a;
+  --color-alarm-wash: #fbe9e7;
+  --font-sans: var(--font-overpass), system-ui, sans-serif;
+}
+
+@layer base {
+  html { background: var(--color-concrete); color: var(--color-asphalt); }
+  body { font-family: var(--font-sans); line-height: 1.5; font-size: 1.0625rem; }
+  h1 { font-size: 2rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.015em; text-wrap: balance; }
+  h2 { font-size: 1.3rem; line-height: 1.25; font-weight: 700; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.55; }
+  :focus-visible { outline: 3px solid var(--color-asphalt); outline-offset: 2px; }
+}
+
+@layer components {
+  .board { background: white; border-radius: 10px; }
+  .field { display: grid; gap: 0.3rem; font-weight: 700; }
+  .field :is(input, select, textarea) {
+    font: inherit; font-weight: 400; background: white; border: 2px solid var(--color-kerb);
+    border-radius: 6px; padding: 0.5rem 0.7rem; width: 100%; min-width: 0;
+  }
+  .hint { color: var(--color-soft); font-weight: 400; font-size: 0.95rem; }
+  .button {
+    background: var(--color-gantry); color: white; font-weight: 700; padding: 0.6rem 1.1rem 0.5rem;
+    border-radius: 6px; white-space: nowrap; display: inline-block; text-align: center;
+  }
+  .button:hover:not(:disabled) { background: var(--color-gantry-deep); }
+  .button.warn { background: var(--color-warning); color: var(--color-asphalt); }
+  .button.warn:hover:not(:disabled) { background: #f2b600; }
+  .button.quiet { background: transparent; color: var(--color-asphalt); box-shadow: inset 0 0 0 2px var(--color-kerb); }
+  .button.quiet:hover:not(:disabled) { background: var(--color-concrete); }
+  .link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; font-weight: 600; }
+  .error { background: var(--color-alarm-wash); border-left: 5px solid var(--color-alarm); padding: 0.6rem 0.9rem; }
+  .demo { border-top: 2px solid var(--color-concrete); padding-top: 1rem; color: var(--color-soft); }
+}
+
+.leaflet-container { font-family: inherit; }
+.sign-marker { background: none; border: 0; transition: transform 0.12s; }
+.sign-marker svg { transition: transform 0.12s; transform-origin: center; }
+.sign-marker:hover svg, .sign-marker.chosen svg { transform: scale(1.3); }
+.leaflet-marker-icon:focus-visible { outline-offset: 0; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
